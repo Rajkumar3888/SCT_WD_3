@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tic‑Tac‑Toe — Play vs Player or Computer</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --accent:#06b6d4; --muted:#94a3b8; --win:#10b981;
+      --glass: rgba(255,255,255,0.03);
+    }
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#071024 0%, #07182b 100%);font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;color:#e6eef6}
+    .app{width:min(680px,95vw);background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:12px;padding:18px;box-shadow:0 8px 30px rgba(2,6,23,0.6)}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+    h1{font-size:20px;margin:0}
+    .controls{display:flex;gap:8px;align-items:center}
+    select, button{background:var(--glass);border:1px solid rgba(255,255,255,0.04);color:var(--muted);padding:8px 10px;border-radius:8px;font-weight:600}
+    button.primary{background:linear-gradient(90deg,var(--accent),#7c3aed);color:white;border:none}
+    .board-wrap{display:flex;gap:20px;align-items:flex-start}
+    .board{width:340px;height:340px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:8px;padding:8px;background:rgba(255,255,255,0.02);border-radius:10px}
+    .cell{background:rgba(255,255,255,0.02);display:flex;align-items:center;justify-content:center;font-size:64px;cursor:pointer;border-radius:8px;user-select:none;transition:transform .12s ease, background .12s}
+    .cell:hover{transform:translateY(-4px)}
+    .cell.disabled{cursor:default;opacity:0.9}
+    .status{flex:1}
+    .status .info{background:rgba(255,255,255,0.02);padding:12px;border-radius:8px}
+    .player{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+    .marker{width:36px;height:36px;border-radius:6px;display:grid;place-items:center;font-weight:800}
+    .marker.x{background:linear-gradient(90deg,#ef4444,#fb7185);color:white}
+    .marker.o{background:linear-gradient(90deg,#60a5fa,#818cf8);color:white}
+    .laps{color:var(--muted);font-size:14px}
+    .controls small{color:var(--muted);display:block;text-align:right}
+    .footer{margin-top:12px;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:13px}
+    .highlight{background:linear-gradient(90deg, rgba(16,185,129,0.15), rgba(6,182,212,0.08));border:1px solid rgba(16,185,129,0.15);box-shadow:0 6px 20px rgba(16,185,129,0.06)}
+    .line{position:absolute;background:rgba(16,185,129,0.9);height:5px;border-radius:4px;transform-origin:center;pointer-events:none}
+    .centered{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+    @media (max-width:640px){.board{width:300px;height:300px}.cell{font-size:48px}.app{padding:14px}}
+  </style>
+</head>
+<body>
+  <div class="app" role="main">
+    <header>
+      <h1>Tic‑Tac‑Toe</h1>
+      <div class="controls">
+        <label>
+          <select id="modeSelect" title="Game mode">
+            <option value="pvp">Player vs Player</option>
+            <option value="pvc">Player vs Computer</option>
+          </select>
+        </label>
+        <label>
+          <select id="aiSelect" title="AI difficulty">
+            <option value="easy">Easy</option>
+            <option value="hard">Hard (Unbeatable)</option>
+          </select>
+        </label>
+        <button id="restartBtn" class="primary">Restart</button>
+      </div>
+    </header>
+
+    <div class="board-wrap">
+      <div style="position:relative">
+        <div class="board" id="board" aria-label="Tic Tac Toe board"></div>
+        <!-- line for winning highlight -->
+        <div id="winLine" class="line" style="display:none"></div>
+      </div>
+
+      <div class="status">
+        <div class="info">
+          <div class="player">
+            <div class="marker x">X</div>
+            <div>
+              <div style="font-weight:700" id="playerTurn">Player X's turn</div>
+              <div class="laps" id="subStatus">Choose mode and start playing</div>
+            </div>
+          </div>
+          <div class="centered">
+            <div id="scoreBoard" style="display:flex;gap:10px">
+              <div style="padding:8px;background:rgba(255,255,255,0.02);border-radius:8px">X Wins: <strong id="xWins">0</strong></div>
+              <div style="padding:8px;background:rgba(255,255,255,0.02);border-radius:8px">O Wins: <strong id="oWins">0</strong></div>
+              <div style="padding:8px;background:rgba(255,255,255,0.02);border-radius:8px">Draws: <strong id="draws">0</strong></div>
+            </div>
+            <div style="margin-top:10px;font-size:13px;color:var(--muted)">Tip: In vs Computer mode try <em>Hard</em> to test the unbeatable AI.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div>Click any empty cell to place a mark. You can switch mode anytime and restart.</div>
+      <div>Designed for fun — built with plain HTML, CSS & JavaScript.</div>
+    </div>
+  </div>
+
+  <script>
+    // Game state: 0..8 cells, values: null, 'X', 'O'
+    const boardEl = document.getElementById('board');
+    const winLine = document.getElementById('winLine');
+    const playerTurnEl = document.getElementById('playerTurn');
+    const subStatus = document.getElementById('subStatus');
+    const modeSelect = document.getElementById('modeSelect');
+    const aiSelect = document.getElementById('aiSelect');
+    const restartBtn = document.getElementById('restartBtn');
+    const xWinsEl = document.getElementById('xWins');
+    const oWinsEl = document.getElementById('oWins');
+    const drawsEl = document.getElementById('draws');
+
+    let state = Array(9).fill(null);
+    let currentPlayer = 'X';
+    let running = true;
+    let scores = { X:0, O:0, D:0 };
+
+    const winningCombos = [
+      [0,1,2], [3,4,5], [6,7,8], // rows
+      [0,3,6], [1,4,7], [2,5,8], // cols
+      [0,4,8], [2,4,6]           // diags
+    ];
+
+    // create 9 cells
+    function createBoard(){
+      boardEl.innerHTML = '';
+      for(let i=0;i<9;i++){
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.index = i;
+        cell.setAttribute('role','button');
+        cell.setAttribute('aria-label', 'cell '+(i+1));
+        cell.addEventListener('click', onCellClick);
+        boardEl.appendChild(cell);
+      }
+    }
+
+    // start new game
+    function resetGame(){
+      state = Array(9).fill(null);
+      currentPlayer = 'X';
+      running = true;
+      clearWinLine();
+      updateBoardUI();
+      updateStatus();
+    }
+
+    function updateBoardUI(){
+      document.querySelectorAll('.cell').forEach(cell=>{
+        const idx = +cell.dataset.index;
+        cell.textContent = state[idx] ? state[idx] : '';
+        cell.classList.toggle('disabled', !!state[idx] || !running);
+      });
+    }
+
+    function updateStatus(){
+      if(!running){
+        playerTurnEl.textContent = 'Game Over';
+        return;
+      }
+      if(modeSelect.value === 'pvc' && currentPlayer === 'O'){
+        playerTurnEl.textContent = "Computer (O) is thinking...";
+      } else {
+        playerTurnEl.textContent = `Player ${currentPlayer}'s turn`;
+      }
+      subStatus.textContent = `Mode: ${modeSelect.options[modeSelect.selectedIndex].text}. Difficulty: ${aiSelect.options[aiSelect.selectedIndex].text}`;
+    }
+
+    // handle click
+    function onCellClick(e){
+      const idx = +e.currentTarget.dataset.index;
+      if(!running) return;
+      if(state[idx]) return; // occupied
+
+      if(modeSelect.value === 'pvc' && currentPlayer === 'O') return; // block clicks when AI's turn
+
+      makeMove(idx, currentPlayer);
+
+      if(modeSelect.value === 'pvc' && running && currentPlayer === 'O'){
+        // if someone switched mode mid-play and it's now AI's turn, schedule AI move
+        window.setTimeout(aiMove, 220);
+      }
+
+      // if playing vs computer and it's now O's turn, trigger AI
+      if(modeSelect.value === 'pvc' && running && currentPlayer === 'O'){
+        window.setTimeout(aiMove, 220);
+      }
+    }
+
+    function makeMove(idx, player){
+      state[idx] = player;
+      updateBoardUI();
+      const winnerInfo = checkWinner(state);
+      if(winnerInfo.winner){
+        running = false;
+        highlightWin(winnerInfo.combo);
+        scores[winnerInfo.winner]++;
+        updateScores();
+        playerTurnEl.textContent = winnerInfo.winner === 'D' ? 'Match Drawn' : `${winnerInfo.winner} Wins!`;
+        subStatus.textContent = winnerInfo.winner === 'D' ? 'No more moves' : `Winning combo: ${winnerInfo.combo.join(', ')}`;
+        return;
+      }
+      // switch player
+      currentPlayer = (currentPlayer === 'X') ? 'O' : 'X';
+      updateStatus();
+
+      // if PVC and next is computer, call AI
+      if(modeSelect.value === 'pvc' && running && currentPlayer === 'O'){
+        window.setTimeout(aiMove, 220);
+      }
+    }
+
+    // checks winner or draw
+    function checkWinner(bd){
+      for(const combo of winningCombos){
+        const [a,b,c] = combo;
+        if(bd[a] && bd[a] === bd[b] && bd[a] === bd[c]){
+          return { winner: bd[a], combo };
+        }
+      }
+      if(bd.every(cell => cell !== null)) return { winner:'D', combo: [] };
+      return { winner: null };
+    }
+
+    function updateScores(){
+      xWinsEl.textContent = scores.X;
+      oWinsEl.textContent = scores.O;
+      drawsEl.textContent = scores.D;
+    }
+
+    function highlightWin(combo){
+      // highlight winning cells
+      combo.forEach(i => {
+        const cell = document.querySelector(`.cell[data-index='${i}']`);
+        if(cell) cell.classList.add('highlight');
+      });
+      // draw a line across the winning combo
+      drawWinLine(combo);
+    }
+
+    function clearWinLine(){
+      winLine.style.display = 'none';
+      document.querySelectorAll('.cell.highlight').forEach(c=>c.classList.remove('highlight'));
+    }
+
+    // visual win line calculation (positions relative to board)
+    function drawWinLine(combo){
+      if(!combo || combo.length!==3){ winLine.style.display='none'; return }
+      const cells = combo.map(i => document.querySelector(`.cell[data-index='${i}']`));
+      const rect0 = cells[0].getBoundingClientRect();
+      const rect2 = cells[2].getBoundingClientRect();
+      const boardRect = boardEl.getBoundingClientRect();
+      const x1 = rect0.left + rect0.width/2 - boardRect.left;
+      const y1 = rect0.top + rect0.height/2 - boardRect.top;
+      const x2 = rect2.left + rect2.width/2 - boardRect.left;
+      const y2 = rect2.top + rect2.height/2 - boardRect.top;
+      const dx = x2-x1; const dy = y2-y1;
+      const length = Math.sqrt(dx*dx+dy*dy);
+      const angle = Math.atan2(dy,dx)*180/Math.PI;
+      winLine.style.width = length + 'px';
+      winLine.style.transform = `translate(${x1 - length/2 + boardRect.width/2}px, ${y1}px) rotate(${angle}deg)`;
+      winLine.style.display = 'block';
+    }
+
+    // --- AI logic ---
+    function aiMove(){
+      if(!running) return;
+      const difficulty = aiSelect.value;
+      let chosen;
+      if(difficulty === 'easy'){
+        // random from available
+        const avail = state.map((v,i)=> v===null?i:null).filter(v=>v!==null);
+        chosen = avail[Math.floor(Math.random()*avail.length)];
+      } else {
+        // hard: minimax (O is maximizing)
+        chosen = bestMove(state, 'O');
+      }
+      if(typeof chosen === 'number') makeMove(chosen, 'O');
+    }
+
+    // Minimax implementation for TicTacToe
+    function bestMove(board, player){
+      // returns index of best move for player ('X' or 'O')
+      const opponent = player === 'O' ? 'X' : 'O';
+
+      function minimax(bd, turn){
+        const result = checkWinner(bd);
+        if(result.winner){
+          if(result.winner === 'D') return { score: 0 };
+          return { score: (result.winner === 'O') ? 10 : -10 };
+        }
+
+        const moves = [];
+        bd.forEach((cell,idx)=>{
+          if(cell===null){
+            const newBd = bd.slice(); newBd[idx]=turn;
+            const outcome = minimax(newBd, turn === 'O' ? 'X' : 'O');
+            moves.push({ idx, score: outcome.score });
+          }
+        });
+
+        // choose best for 'O' (max) and worst for 'X' (min)
+        if(turn === 'O'){
+          let best = moves[0];
+          for(const m of moves) if(m.score > best.score) best = m;
+          return best;
+        } else {
+          let best = moves[0];
+          for(const m of moves) if(m.score < best.score) best = m;
+          return best;
+        }
+      }
+
+      // run minimax and return chosen index
+      const move = minimax(board, player);
+      return move && move.idx;
+    }
+
+    // wire up UI
+    restartBtn.addEventListener('click', ()=>{ resetGame(); });
+    modeSelect.addEventListener('change', ()=>{
+      resetGame();
+      // if user chooses pvc and O should start (not implemented), we keep X always starting
+      updateStatus();
+    });
+    aiSelect.addEventListener('change', ()=>{ /* no-op; affects next AI decisions */ });
+
+    // initialize
+    createBoard();
+    resetGame();
+    updateScores();
+
+    // expose for console debugging (optional)
+    window._tic = { state, resetGame, makeMove, checkWinner };
+
+    // accessibility: allow keyboard navigation and Enter to place
+    boardEl.addEventListener('keydown', (e)=>{
+      const active = document.activeElement;
+      if(!active || !active.classList.contains('cell')) return;
+      const idx = +active.dataset.index;
+      if(e.key === 'Enter' || e.key === ' ') onCellClick({ currentTarget: active });
+      // arrow navigation
+      if(e.key === 'ArrowRight') focusCell((idx+1)%9);
+      if(e.key === 'ArrowLeft') focusCell((idx+8)%9);
+      if(e.key === 'ArrowDown') focusCell((idx+3)%9);
+      if(e.key === 'ArrowUp') focusCell((idx+6)%9);
+    });
+
+    function focusCell(i){
+      const cell = document.querySelector(`.cell[data-index='${i}']`);
+      if(cell) cell.focus();
+    }
+
+    // make cells focusable
+    document.querySelectorAll('.cell').forEach(c=>c.setAttribute('tabindex','0'));
+  </script>
+</body>
+</html>
